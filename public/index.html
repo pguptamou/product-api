@@ -1,0 +1,286 @@
+<!DOCTYPE >
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Product Catalog</title>
+  <style>
+    *{
+        box-sizing:border-box;
+        font-family:"Segoe UI", sans-serif;
+    }
+    body{
+        background:#f0f2f5;
+        padding:20px;
+    }
+    h1{
+        text-align:center;
+        color:#333;
+    }
+    form{
+        background:#fff;
+        padding:20px;
+        border-radius:10px;
+        margin-bottom:20px;
+        max-width:500px;
+        margin:20px auto;
+        box-shadow:0 0 10px rgba(0, 0, 0, 0.1);
+    }
+    input, select, button{
+        width:100%;
+        padding:10px;
+        margin-top:10px;
+        border:1px solid #ccc;
+        border-radius:5px;
+    }
+    button{
+        background:#007bff;
+        color:#fff;
+        border:none;
+        cursor:pointer;
+
+    }
+    button:hover{
+        background:#0056b3;
+    }
+    table{
+        width:100%;
+        border-collapse:collapse;
+        background:#fff;
+        box-shadow:0 0 10px rgba(0, 0, 0, 0.1);
+    }
+    th, td{
+        padding:10px;
+        border-bottom:1px solid #ddd;
+        text-align:center;
+    }
+    .actions button{
+        width:auto;
+        margin:0 5px;
+        padding:6px 12px;
+    }
+    #error, #success{
+        text-align:center;
+        font-weight:bold;
+        margin:10px;
+    }
+    #error{
+        color:red;
+    }
+    #success{
+        color:green;
+    }
+  </style>
+  
+</head>
+<body>
+  <h1>🛍️ Product Catalog</h1>
+
+  <div id="error"></div>
+  <div id="success"></div>
+
+  <!-- Product Form -->
+  <form id="productForm">
+    <input type="hidden" id="productId">
+    <label>Name</label>
+    <input type="text" id="name" required placeholder="Enter product name">
+
+    <label>Category</label>
+    <input type="text" id="category" required placeholder="Enter category">
+
+    <label>Price</label>
+    <input type="number" id="price" required placeholder="Enter price">
+
+    <label>In Stock</label>
+    <select id="stock">
+      <option value="true">Yes</option>
+      <option value="false">No</option>
+    </select>
+
+    <button type="submit">Add Product</button>
+  </form>
+  <!-- Filter -->
+   <div style="max-width: 500px; margin:20px auto;">
+    <label for="">Filter by Category:</label>
+    <input type="text" id="filterCategory" placeholder="e.g. Electronics">
+    <button id="filterBtn">Filter</button>
+    <button id="resetBtn">Reset</button>
+   </div>
+   <!-- Product List -->
+    <table id="productTable">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Price</th>
+                <th>In Stock</th>
+                <th>Action</th>
+
+            </tr>
+        </thead>
+        <tbody></tbody>
+
+    </table>
+    <script>
+        const form= document.getElementById("productForm");
+        const tableBody= document.querySelector("#productTable tbody");
+        const errorBox= document.getElementById("error");
+        const successBox= document.getElementById("success");
+        const filterInput= document.getElementById("filterCategory");
+        const filterBtn= document.getElementById("filterBtn");
+        const resetBtn= document.getElementById("resetBtn");
+        const API_URL="/products";
+        // load all Product
+        // loadProducts();
+        // Helper Show Message
+        function showMessage(type, message){
+            errorBox.textContent="";
+            successBox.textContent="";
+            if(type=="error") errorBox.textContent= message;
+            if(type=="success") successBox.textContent= message;
+            setTimeout(()=>{
+                errorBox.textContent="";
+                successBox.textContent="";
+            },2500);
+
+        }
+        async function loadProducts(category=""){
+            let url= API_URL;
+            if(category)
+            url+= `?category=${category}`;
+            const res= await fetch(url);
+            // console.log(res);
+            const data= await res.json();
+            // console.log(data);
+
+            renderTable(data);
+        }
+        // Render Table
+        function renderTable(products){
+            tableBody.innerHTML="";
+            if(!products.length){
+                tableBody.innerHTML=`<tr><td colspan="5"> No product found</td></tr>`;
+                return;
+            }
+            products.forEach((p)=>{
+                // console.log(p);
+                // console.log(p.name);
+                const row= document.createElement("tr");
+                row.innerHTML=`
+                <td>${p.name}</td>
+                <td>${p.price}</td>
+                <td>${p.inStock}</td>
+                <td class="actions">
+                    <button onclick="editProduct('${p._id}')">Edit</button>
+                    <button onclick="deleteProduct('${p._id}')">Delete</button>
+                </td>
+
+                `
+                tableBody.appendChild(row);
+            })
+        }
+       
+        // Handle form submit(ADD/Update)
+        form.addEventListener("submit", async(e)=>{
+            e.preventDefault();
+            const id= document.getElementById("productId").value;
+            const name= document.getElementById("name").value.trim();
+            const category= document.getElementById("category").value.trim();
+            const price= parseFloat(document.getElementById("price").value);
+            const inStock= document.getElementById("stock").value=true;
+            const product={name, category, price, inStock};
+            // console.log(product);
+            try{
+                let res;
+                if(id){
+                    //update Product
+                    res= await fetch(`${API_URL}/${id}`,{
+                          method:"PUT",
+                          headers:{"Content-Type":"application/json"},
+                          body:JSON.stringify(product),
+
+                    }
+                      
+
+         )
+         }else {
+            //Add new Product
+            res= await fetch(API_URL,{
+                method:"POST",
+                headers:{"Content-Type":"application/json"},
+                body:JSON.stringify(product)
+            })
+         }
+         const data= await res.json();
+        //  console.log(data);
+        if(!res.ok){
+            throw new Error(data.message|| "something went wrong");
+        }
+        showMessage("success", id? "Product Updated":"Proudct added")
+        form.reset();
+        document.getElementById("productId").value="";
+        form.querySelector("button").textContent="Add Product";
+        loadProducts();
+
+
+                }catch(err){
+                   showMessage("error", err.message)
+
+                }
+            }
+            
+
+
+
+        )
+            //Edit Product
+            async function editProduct(id){
+                const res= await fetch(`${API_URL}/${id}`);
+                const product= await res.json();
+                console.log(product);
+                document.getElementById("productId").value=product._id;
+                document.getElementById("name").value=product.name;
+                document.getElementById("category").value=product.category;
+                document.getElementById("price").value=product.price;
+                document.getElementById("stock").value=product.inStock;
+                form.querySelector("button").textContent=" Update Product";
+            }
+            // Delete Product
+            async function deleteProduct(id){
+                if(!confirm("Are you sure you want to delete this product ?"))
+                return;
+                try{
+
+                    const res= await fetch(`${API_URL}/${id}`,{
+                        method:"DELETE",
+
+                    })
+                    const data=  await res.json();
+                    console.log(data);
+                    if(!res.ok)
+                    throw new Error(data.message);
+                showMessage("success", "Product deleted");
+                loadProducts();
+
+                }catch(err){
+                   showMessage("error", err.message);
+                }
+            }
+            // Filter button
+            filterBtn.addEventListener("click", ()=>{
+                const category= filterInput.value.trim();
+                // console.log(category);
+                loadProducts(category);
+            })
+            // reset button
+            resetBtn.addEventListener("click", ()=>{
+                filterInput.value="";
+                loadProducts();
+            })
+            // initial Load
+            loadProducts();
+    </script>
+
+
+
+</body>
+</html>
